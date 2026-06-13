@@ -42,6 +42,18 @@ urlpatterns = [
     path('api/courses/', v.CourseListCreateView.as_view()),
     path('api/courses/<int:pk>/', v.CourseDetailView.as_view()),
 
+    # Admin gallery and vlogs
+    path('api/gallery/', v.GalleryItemListCreateView.as_view()),
+    path('api/gallery/<int:pk>/', v.GalleryItemDetailView.as_view()),
+    path('api/vlogs/', v.VlogItemListCreateView.as_view()),
+    path('api/vlogs/<int:pk>/', v.VlogItemDetailView.as_view()),
+    path('api/news/', v.NewsItemListCreateView.as_view()),
+    path('api/news/<int:pk>/', v.NewsItemDetailView.as_view()),
+    path('api/calendar-events/', v.CalendarEventListCreateView.as_view()),
+    path('api/calendar-events/<int:pk>/', v.CalendarEventDetailView.as_view()),
+    path('api/referrals/', v.ReferralListCreateView.as_view()),
+    path('api/referrals/<int:pk>/', v.ReferralDetailView.as_view()),
+
     # ── EMPLOYEES ─────────────────────────────────────────────────────────────
     path('api/employees/', v.EmployeeListView.as_view()),
     path('api/employees/create/', v.EmployeeCreateView.as_view()),
@@ -171,6 +183,10 @@ urlpatterns = [
     path('api/quiz/', v.QuizListView.as_view()),
     path('api/quiz/upload/', v.upload_quiz),
     path('api/quiz/staff-results/', v.staff_quiz_results),
+    path('api/quiz/results-dashboard/', v.quiz_results_dashboard),
+    path('api/quiz/results-export/<str:export_format>/', v.quiz_results_export),
+    path('api/quiz/practice/', v.public_practice_quizzes),
+    path('api/quiz/practice/<int:quiz_id>/submit/', v.public_practice_submit),
     path('api/quiz/student/', student_quizzes, name='student-quizzes'),
     path('api/quiz/result/<int:attempt_id>/', quiz_result_details, name='quiz-result-details'),
     path('api/quiz/attempt/<int:attempt_id>/result/', v.quiz_result),

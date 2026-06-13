@@ -1,14 +1,15 @@
 import csv
+import hashlib
 import io
 import re
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Q, Avg, Count, Max, Min
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -20,6 +21,7 @@ from django.db import transaction  # Add this at the top of your views.py
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.conf import settings
+from django.http import HttpResponse
 import random
 
 
@@ -30,7 +32,8 @@ from .models import (
     CourseSession, StudentSessionStatus, Student_Session_Progress, DoubtResponse, SessionNotification,
     Announcement, CounselorLeaveRequest, CounselorSupportRequest,
     Quiz, QuizQuestion, QuizAttempt, QuizAnswer,
-    CompletedStudent, SessionCompletionRequest, TestResult,FeePaymentRequest,
+    CompletedStudent, SessionCompletionRequest, TestResult, FeePaymentRequest,
+    GalleryItem, NewsItem, CalendarEvent, Referral, VlogItem,
 )
 from .serializers import (
     CourseSerializer, EmployeeSerializer,
@@ -42,7 +45,8 @@ from .serializers import (
     AnnouncementSerializer, CounselorLeaveRequestSerializer,
     CounselorSupportRequestSerializer, QuizSerializer, QuizQuestionSerializer,
     QuizAttemptSerializer, CompletedStudentSerializer,
-    SessionCompletionRequestSerializer, LoginSerializer
+    SessionCompletionRequestSerializer, LoginSerializer,
+    GalleryItemSerializer, NewsItemSerializer, CalendarEventSerializer, ReferralSerializer, VlogItemSerializer
 )
 
 
@@ -333,7 +337,130 @@ class CourseDetailView(generics.RetrieveUpdateDestroyAPIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
 
+class GalleryItemListCreateView(generics.ListCreateAPIView):
+    queryset = GalleryItem.objects.all().order_by('-created_at')
+    serializer_class = GalleryItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        serializer.save(uploaded_by=self.request.user)
+
+
+class GalleryItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = GalleryItem.objects.all()
+    serializer_class = GalleryItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+
+class VlogItemListCreateView(generics.ListCreateAPIView):
+    queryset = VlogItem.objects.all().order_by('-created_at')
+    serializer_class = VlogItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        serializer.save(uploaded_by=self.request.user)
+
+
+class VlogItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = VlogItem.objects.all()
+    serializer_class = VlogItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+
+class NewsItemListCreateView(generics.ListCreateAPIView):
+    queryset = NewsItem.objects.all().order_by('-created_at')
+    serializer_class = NewsItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        serializer.save(uploaded_by=self.request.user)
+
+
+class NewsItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = NewsItem.objects.all()
+    serializer_class = NewsItemSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+
 # ── EMPLOYEES ────────────────────────────────────────────────────────────────
+
+class CalendarEventListCreateView(generics.ListCreateAPIView):
+    queryset = CalendarEvent.objects.all().order_by('event_date', 'event_time', '-created_at')
+    serializer_class = CalendarEventSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        serializer.save(uploaded_by=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        try:
+            return super().create(request, *args, **kwargs)
+        except Exception as exc:
+            return Response({'error': f'Calendar event post failed: {exc}'}, status=400)
+
+
+class CalendarEventDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = CalendarEvent.objects.all()
+    serializer_class = CalendarEventSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+
+class ReferralListCreateView(generics.ListCreateAPIView):
+    queryset = Referral.objects.all().order_by('-created_at')
+    serializer_class = ReferralSerializer
+    parser_classes = [JSONParser, FormParser]
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+
+class ReferralDetailView(generics.RetrieveDestroyAPIView):
+    queryset = Referral.objects.all()
+    serializer_class = ReferralSerializer
+    permission_classes = [IsAdminUser]
+
 
 class EmployeeListView(generics.ListAPIView):
     queryset = Employee.objects.all().order_by('-created_at')
@@ -1523,100 +1650,202 @@ class QuizListView(generics.ListAPIView):
                 return Quiz.objects.none()
 
 
+QUIZ_REQUIRED_COLUMNS = ['Question', 'OptionA', 'OptionB', 'OptionC', 'OptionD', 'CorrectAnswer']
+
+
+def parse_bool(value, default=False):
+    if value in [True, False]:
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() in ['1', 'true', 'yes', 'on']
+
+
+def parse_datetime_value(value):
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(str(value).strip().replace('Z', '+00:00'))
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed)
+    return parsed
+
+
+def normalize_correct_answer(value):
+    text = str(value or '').strip().upper().replace(' ', '')
+    aliases = {'OPTIONA': 'A', 'OPTIONB': 'B', 'OPTIONC': 'C', 'OPTIOND': 'D', '1': 'A', '2': 'B', '3': 'C', '4': 'D'}
+    return aliases.get(text, text[:1])
+
+
+def get_quiz_status(quiz, attempts_count=0):
+    now = timezone.now()
+    if quiz.start_date and now < quiz.start_date:
+        return 'upcoming'
+    if quiz.end_date and now > quiz.end_date:
+        return 'expired'
+    if quiz.max_attempts > 0 and attempts_count >= quiz.max_attempts:
+        return 'completed'
+    return 'available'
+
+
+def get_quiz_question_limit(quiz, pool_count):
+    configured = quiz.number_of_questions or quiz.total_questions or pool_count
+    return min(max(int(configured or 0), 0), pool_count)
+
+
+def seeded_shuffle(items, seed_text):
+    copied = list(items)
+    seed = int(hashlib.sha256(seed_text.encode()).hexdigest(), 16)
+    random.Random(seed).shuffle(copied)
+    return copied
+
+
+def get_student_quiz_questions(quiz, student, attempt_number):
+    questions = list(quiz.questions.all().order_by('question_number', 'id'))
+    if quiz.shuffle_questions:
+        questions = seeded_shuffle(questions, f"{quiz.id}:{student.id}:{attempt_number}:questions")
+    return questions[:get_quiz_question_limit(quiz, len(questions))]
+
+
+def build_question_payload(question, quiz, student, attempt_number):
+    options = [
+        {'key': 'A', 'text': question.option_a},
+        {'key': 'B', 'text': question.option_b},
+        {'key': 'C', 'text': question.option_c or ''},
+        {'key': 'D', 'text': question.option_d or ''},
+    ]
+    options = [option for option in options if option['text']]
+    if quiz.shuffle_options:
+        options = seeded_shuffle(options, f"{quiz.id}:{student.id}:{attempt_number}:{question.id}:options")
+    return {
+        'id': question.id,
+        'question_text': question.question_text,
+        'option_a': question.option_a,
+        'option_b': question.option_b,
+        'option_c': question.option_c,
+        'option_d': question.option_d,
+        'options': options,
+        'marks': question.marks,
+    }
+
+
+def build_public_practice_question_payload(question):
+    return {
+        'id': question.id,
+        'question_text': question.question_text,
+        'correct_answer': question.correct_answer,
+        'options': [
+            {'key': 'A', 'text': question.option_a},
+            {'key': 'B', 'text': question.option_b},
+            {'key': 'C', 'text': question.option_c or ''},
+            {'key': 'D', 'text': question.option_d or ''},
+        ],
+        'marks': question.marks,
+    }
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def upload_quiz(request):
+    emp = None
     try:
         emp = Employee.objects.get(user=request.user)
     except Employee.DoesNotExist:
-        return Response({'error': 'Employee not found'}, status=404)
+        if not (request.user.is_superuser or request.user.is_staff):
+            return Response({'error': 'Employee not found'}, status=404)
     
+    batch = None
     batch_id = request.data.get('batch')
-    try:
-        batch = Batches.objects.get(id=batch_id)
-    except Batches.DoesNotExist:
-        return Response({'error': 'Batch not found'}, status=404)
-    
-    quiz = Quiz.objects.create(
-        title=request.data.get('title', 'Quiz'),
-        description=request.data.get('description', ''),
-        batch=batch, 
-        created_by=emp,
-        duration_minutes=int(request.data.get('duration_minutes', 30)),
-        passing_marks=int(request.data.get('passing_marks', 35)),
-        source_file=request.FILES.get('source_file'),
-    )
-    
-    questions_created = 0
-    file = request.FILES.get('source_file')
-    if file:
+    assignment_scope = str(request.data.get('assignment_scope') or '').strip().lower()
+    practice_scope_values = {'practice_all', 'practice', 'all_students', 'public', 'none', 'null'}
+    is_practice_all = assignment_scope in practice_scope_values or str(batch_id or '').strip().lower() in practice_scope_values
+    if batch_id and not is_practice_all:
         try:
-            file.seek(0)
-            content = file.read().decode('utf-8-sig')
-            reader = csv.DictReader(io.StringIO(content))
-            
-            for i, row in enumerate(reader, 1):
-                question_text = row.get('Question') or row.get('question') or ''
-                option_a = row.get('Option_1') or row.get('option_a') or ''
-                option_b = row.get('Option_2') or row.get('option_b') or ''
-                option_c = row.get('Option_3') or row.get('option_c') or ''
-                option_d = row.get('Option_4') or row.get('option_d') or ''
-                correct_answer_text = (row.get('Correct Answer') or row.get('correct_answer') or '').strip()
-                
-                # Function to find which option matches the correct answer text
-                def find_correct_option(correct_text, opt_a, opt_b, opt_c, opt_d):
-                    correct_text_lower = correct_text.lower().strip()
-                    
-                    # Check each option
-                    if opt_a and opt_a.lower().strip() == correct_text_lower:
-                        return 'A'
-                    if opt_b and opt_b.lower().strip() == correct_text_lower:
-                        return 'B'
-                    if opt_c and opt_c.lower().strip() == correct_text_lower:
-                        return 'C'
-                    if opt_d and opt_d.lower().strip() == correct_text_lower:
-                        return 'D'
-                    
-                    # If no match found, default to A
-                    print(f"Warning: Could not match '{correct_text}' with any option")
-                    return 'A'
-                
-                correct_answer = find_correct_option(correct_answer_text, option_a, option_b, option_c, option_d)
-                
-                print(f"Row {i}:")
-                print(f"  Question: {question_text[:50]}")
-                print(f"  Option A: {option_a}")
-                print(f"  Option B: {option_b}")
-                print(f"  Option C: {option_c}")
-                print(f"  Option D: {option_d}")
-                print(f"  Correct Answer Text: '{correct_answer_text}'")
-                print(f"  Mapped to Option: {correct_answer}")
-                print("-" * 40)
-                
-                QuizQuestion.objects.create(
-                    quiz=quiz, 
-                    question_number=i,
-                    question_text=question_text,
-                    option_a=option_a,
-                    option_b=option_b,
-                    option_c=option_c,
-                    option_d=option_d,
-                    correct_answer=correct_answer,
-                    marks=int(row.get('marks', 1) or 1),
-                )
-                questions_created += 1
-                
-            quiz.total_questions = questions_created
-            quiz.total_marks = questions_created
+            batch = Batches.objects.get(id=batch_id)
+        except Batches.DoesNotExist:
+            return Response({'error': 'Batch not found'}, status=404)
+    
+    file = request.FILES.get('source_file')
+    if not file:
+        return Response({'error': 'CSV file is required'}, status=400)
+
+    try:
+        file.seek(0)
+        content = file.read().decode('utf-8-sig')
+        reader = csv.DictReader(io.StringIO(content))
+        rows = list(reader)
+        if not rows:
+            return Response({'error': 'CSV has no questions'}, status=400)
+
+        headers = set(reader.fieldnames or [])
+        supports_requested_headers = set(QUIZ_REQUIRED_COLUMNS).issubset(headers)
+        supports_legacy_headers = {'Question', 'Option_1', 'Option_2', 'Option_3', 'Option_4', 'Correct Answer'}.issubset(headers)
+        if not supports_requested_headers and not supports_legacy_headers:
+            return Response({'error': f"CSV must include columns: {', '.join(QUIZ_REQUIRED_COLUMNS)}"}, status=400)
+
+        validated_rows = []
+        errors = []
+        for i, row in enumerate(rows, 2):
+            question_text = (row.get('Question') or row.get('question') or '').strip()
+            option_a = (row.get('OptionA') or row.get('Option_1') or row.get('option_a') or '').strip()
+            option_b = (row.get('OptionB') or row.get('Option_2') or row.get('option_b') or '').strip()
+            option_c = (row.get('OptionC') or row.get('Option_3') or row.get('option_c') or '').strip()
+            option_d = (row.get('OptionD') or row.get('Option_4') or row.get('option_d') or '').strip()
+            correct_raw = row.get('CorrectAnswer') or row.get('Correct Answer') or row.get('correct_answer') or ''
+            correct_answer = normalize_correct_answer(correct_raw)
+            option_text_map = {
+                option_a.lower(): 'A',
+                option_b.lower(): 'B',
+                option_c.lower(): 'C',
+                option_d.lower(): 'D',
+            }
+            correct_answer = option_text_map.get(str(correct_raw).strip().lower(), correct_answer)
+            if not question_text or not option_a or not option_b or correct_answer not in ['A', 'B', 'C', 'D']:
+                errors.append(f"Row {i}: Question, OptionA, OptionB and valid CorrectAnswer are required")
+                continue
+            validated_rows.append({
+                'question_text': question_text,
+                'option_a': option_a,
+                'option_b': option_b,
+                'option_c': option_c,
+                'option_d': option_d,
+                'correct_answer': correct_answer,
+                'marks': int(row.get('marks', 1) or 1),
+            })
+
+        if errors:
+            return Response({'error': 'CSV validation failed', 'details': errors[:20]}, status=400)
+
+        with transaction.atomic():
+            quiz = Quiz.objects.create(
+                title=request.data.get('title') or request.data.get('quiz_name') or 'Quiz',
+                description=request.data.get('description', ''),
+                batch=batch,
+                created_by=emp,
+                category=request.data.get('category', ''),
+                duration_minutes=int(request.data.get('duration_minutes') or request.data.get('duration') or 30),
+                passing_marks=int(request.data.get('passing_marks') or request.data.get('passing_percentage') or 35),
+                difficulty=request.data.get('difficulty', 'medium'),
+                start_date=parse_datetime_value(request.data.get('start_date')),
+                end_date=parse_datetime_value(request.data.get('end_date')),
+                shuffle_questions=parse_bool(request.data.get('shuffle_questions'), True),
+                shuffle_options=parse_bool(request.data.get('shuffle_options'), False),
+                number_of_questions=int(request.data.get('number_of_questions') or 0),
+                source_file=file,
+            )
+
+            for i, row in enumerate(validated_rows, 1):
+                QuizQuestion.objects.create(quiz=quiz, question_number=i, **row)
+
+            quiz.total_questions = len(validated_rows)
+            quiz.total_marks = sum(row['marks'] for row in validated_rows)
+            if quiz.number_of_questions <= 0 or quiz.number_of_questions > quiz.total_questions:
+                quiz.number_of_questions = quiz.total_questions
             quiz.save()
-            
-        except Exception as e:
-            print(f"Error parsing CSV: {e}")
-            import traceback
-            traceback.print_exc()
-            
-    return Response({'message': 'Quiz created', 'quiz_id': quiz.id, 'questions': questions_created}, status=201)
+
+        return Response({'message': 'Quiz created', 'quiz_id': quiz.id, 'questions': quiz.total_questions}, status=201)
+    except Exception as e:
+        return Response({'error': str(e)}, status=400)
 
 
 @api_view(['POST'])
@@ -1715,6 +1944,114 @@ def staff_quiz_results(request):
         return Response({'results': data})
     except Employee.DoesNotExist:
         return Response({'results': []})
+
+
+def get_accessible_quiz_attempts(user):
+    attempts = QuizAttempt.objects.filter(is_completed=True).select_related('student', 'quiz', 'quiz__batch')
+    if user.is_superuser or user.is_staff:
+        return attempts
+    try:
+        emp = Employee.objects.get(user=user)
+        batches = Batches.objects.filter(faculty=emp)
+        return attempts.filter(quiz__batch__in=batches)
+    except Employee.DoesNotExist:
+        return attempts.none()
+
+
+def filter_quiz_attempts(request):
+    attempts = get_accessible_quiz_attempts(request.user)
+    quiz_id = request.GET.get('quiz')
+    candidate = request.GET.get('candidate')
+    date_from = request.GET.get('date_from')
+    date_to = request.GET.get('date_to')
+    status_filter = request.GET.get('status')
+    if quiz_id:
+        attempts = attempts.filter(quiz_id=quiz_id)
+    if candidate:
+        attempts = attempts.filter(Q(student__first_name__icontains=candidate) | Q(student__last_name__icontains=candidate) | Q(student__student_id__icontains=candidate) | Q(student__email__icontains=candidate))
+    if date_from:
+        attempts = attempts.filter(submitted_at__date__gte=date_from)
+    if date_to:
+        attempts = attempts.filter(submitted_at__date__lte=date_to)
+    if status_filter == 'pass':
+        attempts = attempts.filter(is_passed=True)
+    elif status_filter == 'fail':
+        attempts = attempts.filter(is_passed=False)
+    return attempts.order_by('-submitted_at')
+
+
+def quiz_attempt_row(attempt):
+    return {
+        'id': attempt.id,
+        'quiz_id': attempt.quiz_id,
+        'quiz_title': attempt.quiz.title,
+        'student_id': attempt.student.student_id,
+        'student_name': f"{attempt.student.first_name} {attempt.student.last_name or ''}".strip(),
+        'student_email': attempt.student.email,
+        'batch_number': attempt.quiz.batch.batch_number if attempt.quiz.batch else '',
+        'score': attempt.score,
+        'total_marks': attempt.quiz.total_marks,
+        'percentage': attempt.percentage,
+        'status': 'Pass' if attempt.is_passed else 'Fail',
+        'attempted_count': attempt.attempted_count,
+        'correct_count': attempt.correct_count,
+        'wrong_count': attempt.wrong_count,
+        'total_questions': attempt.total_questions,
+        'submitted_at': attempt.submitted_at,
+    }
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def quiz_results_dashboard(request):
+    attempts = filter_quiz_attempts(request)
+    rows = [quiz_attempt_row(attempt) for attempt in attempts]
+    analytics = []
+    for quiz in Quiz.objects.filter(id__in=attempts.values_list('quiz_id', flat=True).distinct()).order_by('title'):
+        quiz_attempts = attempts.filter(quiz=quiz)
+        aggregate = quiz_attempts.aggregate(average_score=Avg('percentage'), highest_score=Max('percentage'), lowest_score=Min('percentage'), total_candidates=Count('student', distinct=True))
+        analytics.append({
+            'quiz_id': quiz.id,
+            'quiz_title': quiz.title,
+            'total_candidates': aggregate['total_candidates'] or 0,
+            'average_score': round(aggregate['average_score'] or 0, 1),
+            'highest_score': round(aggregate['highest_score'] or 0, 1),
+            'lowest_score': round(aggregate['lowest_score'] or 0, 1),
+            'pass_count': quiz_attempts.filter(is_passed=True).count(),
+            'fail_count': quiz_attempts.filter(is_passed=False).count(),
+        })
+    quizzes = Quiz.objects.filter(id__in=get_accessible_quiz_attempts(request.user).values_list('quiz_id', flat=True).distinct()).values('id', 'title')
+    return Response({'analytics': analytics, 'results': rows, 'quizzes': list(quizzes)})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def quiz_results_export(request, export_format):
+    rows = [quiz_attempt_row(attempt) for attempt in filter_quiz_attempts(request)]
+    headers = ['Quiz', 'Candidate', 'Student ID', 'Email', 'Batch', 'Score', 'Percentage', 'Status', 'Attempted', 'Correct', 'Wrong', 'Submitted']
+    if export_format == 'pdf':
+        from reportlab.lib.pagesizes import A4
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib import colors
+        from reportlab.lib.styles import getSampleStyleSheet
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=A4)
+        styles = getSampleStyleSheet()
+        data = [headers] + [[row['quiz_title'], row['student_name'], row['student_id'], row['student_email'], row['batch_number'], f"{row['score']}/{row['total_marks']}", f"{row['percentage']}%", row['status'], row['attempted_count'], row['correct_count'], row['wrong_count'], row['submitted_at'].strftime('%Y-%m-%d %H:%M') if row['submitted_at'] else ''] for row in rows]
+        table = Table(data, repeatRows=1)
+        table.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4F46E5')), ('TEXTCOLOR', (0, 0), (-1, 0), colors.white), ('GRID', (0, 0), (-1, -1), 0.25, colors.grey), ('FONTSIZE', (0, 0), (-1, -1), 7)]))
+        doc.build([Paragraph('Quiz Results', styles['Title']), Spacer(1, 12), table])
+        buffer.seek(0)
+        response = HttpResponse(buffer.read(), content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="quiz-results.pdf"'
+        return response
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="quiz-results.{"csv" if export_format == "csv" else "xls"}"'
+    writer = csv.writer(response)
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow([row['quiz_title'], row['student_name'], row['student_id'], row['student_email'], row['batch_number'], f"{row['score']}/{row['total_marks']}", f"{row['percentage']}%", row['status'], row['attempted_count'], row['correct_count'], row['wrong_count'], row['submitted_at'].strftime('%Y-%m-%d %H:%M') if row['submitted_at'] else ''])
+    return response
         
 # ══════════════════════════════════════════════════════════════════════════════
 # SESSIONS (UPDATED WORKING VERSION)
@@ -3611,58 +3948,142 @@ def staff_process_student_leave(request, pk):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def student_quizzes(request):
-    """Get quizzes available for the logged-in student with ALL options"""
+    """Get mentor/batch assigned quizzes for the logged-in student."""
     try:
         student = Students.objects.get(user=request.user)
         if not student.assigned_batch:
             return Response({'results': []})
-        
+
         quizzes = Quiz.objects.filter(
+            is_published=True,
             batch=student.assigned_batch,
-            is_published=True
         ).order_by('-created_at')
         
         data = []
         for quiz in quizzes:
             attempts = QuizAttempt.objects.filter(student=student, quiz=quiz)
+            attempts_count = attempts.count()
             best_score = attempts.filter(is_completed=True).order_by('-percentage').first()
-            
-            questions = quiz.questions.all().order_by('question_number')
-            questions_data = []
-            total_marks = 0
-            for q in questions:
-                questions_data.append({
-                    'id': q.id,
-                    'question_text': q.question_text,
-                    'option_a': q.option_a or '',
-                    'option_b': q.option_b or '',
-                    'option_c': q.option_c or '',
-                    'option_d': q.option_d or '',
-                    'marks': q.marks,
-                })
-                total_marks += q.marks
-            
-            # If no questions, use default
-            if total_marks == 0 and questions.count() > 0:
-                total_marks = questions.count()
+            next_attempt_number = attempts_count + 1
+            status_label = get_quiz_status(quiz, attempts_count)
+            pool_count = quiz.questions.count()
+            selected_questions = get_student_quiz_questions(quiz, student, next_attempt_number)
+            questions_data = [
+                build_question_payload(q, quiz, student, next_attempt_number)
+                for q in selected_questions
+            ]
+            total_marks = sum(q.marks for q in selected_questions) or len(selected_questions)
             
             data.append({
                 'id': quiz.id,
                 'title': quiz.title,
                 'description': quiz.description,
-                'total_questions': questions.count(),
-                'total_marks': total_marks,  # Send calculated total_marks
+                'category': quiz.category,
+                'total_questions': len(selected_questions),
+                'question_pool_count': pool_count,
+                'total_marks': total_marks,
                 'duration_minutes': quiz.duration_minutes,
                 'passing_marks': quiz.passing_marks,
                 'max_attempts': quiz.max_attempts,
-                'user_attempts': attempts.count(),
+                'user_attempts': attempts_count,
                 'best_score': best_score.percentage if best_score else None,
+                'status': status_label,
+                'start_date': quiz.start_date,
+                'end_date': quiz.end_date,
+                'shuffle_questions': quiz.shuffle_questions,
+                'shuffle_options': quiz.shuffle_options,
                 'questions': questions_data
             })
         
         return Response({'results': data})
     except Students.DoesNotExist:
         return Response({'error': 'Student not found'}, status=404)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_practice_quizzes(request):
+    """Get no-batch practice quizzes for new/public users."""
+    quizzes = Quiz.objects.filter(
+        is_published=True,
+        batch__isnull=True,
+    ).prefetch_related('questions').order_by('-created_at')
+
+    data = []
+    for quiz in quizzes:
+        status_label = get_quiz_status(quiz, 0)
+        questions = list(quiz.questions.all().order_by('question_number', 'id'))
+        selected_questions = questions[:get_quiz_question_limit(quiz, len(questions))]
+        total_marks = sum(q.marks for q in selected_questions) or len(selected_questions)
+
+        data.append({
+            'id': quiz.id,
+            'title': quiz.title,
+            'description': quiz.description,
+            'category': quiz.category,
+            'total_questions': len(selected_questions),
+            'question_pool_count': len(questions),
+            'total_marks': total_marks,
+            'duration_minutes': quiz.duration_minutes,
+            'passing_marks': quiz.passing_marks,
+            'status': status_label,
+            'start_date': quiz.start_date,
+            'end_date': quiz.end_date,
+            'questions': [
+                build_public_practice_question_payload(question)
+                for question in selected_questions
+            ],
+        })
+
+    return Response({'results': data})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def public_practice_submit(request, quiz_id):
+    """Evaluate a public practice quiz without requiring a student login."""
+    try:
+        quiz = Quiz.objects.get(id=quiz_id, is_published=True, batch__isnull=True)
+    except Quiz.DoesNotExist:
+        return Response({'error': 'Practice quiz not found'}, status=404)
+
+    quiz_status = get_quiz_status(quiz, 0)
+    if quiz_status == 'upcoming':
+        return Response({'error': 'This practice test has not started yet'}, status=400)
+    if quiz_status == 'expired':
+        return Response({'error': 'This practice test has expired'}, status=400)
+
+    answers_data = request.data.get('answers', {})
+    questions = list(quiz.questions.all().order_by('question_number', 'id'))
+    questions = questions[:get_quiz_question_limit(quiz, len(questions))]
+    total_marks = sum(q.marks for q in questions) or len(questions)
+    score = 0
+    correct_count = 0
+    attempted_count = 0
+
+    for question in questions:
+        selected = str(answers_data.get(str(question.id), '')).strip().upper()
+        correct = str(question.correct_answer).strip().upper()
+        if selected:
+            attempted_count += 1
+        if selected and selected == correct:
+            score += question.marks
+            correct_count += 1
+
+    wrong_count = attempted_count - correct_count
+    percentage = round((score / total_marks) * 100, 1) if total_marks > 0 else 0
+
+    return Response({
+        'score': score,
+        'total_marks': total_marks,
+        'percentage': percentage,
+        'is_passed': percentage >= quiz.passing_marks,
+        'correct_count': correct_count,
+        'wrong_count': wrong_count,
+        'attempted_count': attempted_count,
+        'total_questions': len(questions),
+    })
+
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -3672,90 +4093,74 @@ def student_take_quiz(request, quiz_id):
         student = Students.objects.get(user=request.user)
         quiz = Quiz.objects.get(id=quiz_id, is_published=True)
         
-        # Check if student is in the batch
+        if not quiz.batch_id:
+            return Response({'error': 'Practice quizzes are available in the public Practice Test module'}, status=400)
+
         if student.assigned_batch != quiz.batch:
             return Response({'error': 'This quiz is not assigned to your batch'}, status=400)
         
-        # Check attempt limit
         existing_attempts = QuizAttempt.objects.filter(student=student, quiz=quiz).count()
         if existing_attempts >= quiz.max_attempts and quiz.max_attempts > 0:
             return Response({'error': f'Maximum attempts ({quiz.max_attempts}) reached'}, status=400)
+        quiz_status = get_quiz_status(quiz, existing_attempts)
+        if quiz_status == 'upcoming':
+            return Response({'error': 'This quiz has not started yet'}, status=400)
+        if quiz_status == 'expired':
+            return Response({'error': 'This quiz has expired'}, status=400)
         
         answers_data = request.data.get('answers', {})
-        questions = quiz.questions.all()
-        
-        # Debug prints
-        print("=" * 60)
-        print(f"QUIZ: {quiz.title}")
-        print(f"Total questions in DB: {questions.count()}")
-        
-        # Calculate total_marks from questions
-        total_marks = 0
-        for q in questions:
-            total_marks += q.marks
-            print(f"Question {q.id}: marks = {q.marks}")
-        
-        print(f"Calculated TOTAL_MARKS: {total_marks}")
-        print(f"Quiz.total_marks in DB: {quiz.total_marks}")
-        print(f"Received answers: {answers_data}")
-        print("=" * 60)
-        
-        # If total_marks is still 0, set default
-        if total_marks == 0:
-            total_marks = questions.count()  # Each question 1 mark
-            print(f"WARNING: total_marks was 0, set to {total_marks}")
-        
-        # Calculate score
+        auto_submitted = parse_bool(request.data.get('auto_submitted'), False)
+        attempt_number = existing_attempts + 1
+        questions = get_student_quiz_questions(quiz, student, attempt_number)
+        total_marks = sum(q.marks for q in questions) or len(questions)
         score = 0
         correct_count = 0
-        
+        attempted_count = 0
+        option_orders = {}
+
         for question in questions:
             selected = answers_data.get(str(question.id), '')
-            
-            # Normalize for comparison
             selected_normalized = str(selected).strip().upper()
             correct_normalized = str(question.correct_answer).strip().upper()
-            
-            is_correct = selected_normalized == correct_normalized
-            
+            if selected_normalized:
+                attempted_count += 1
+            is_correct = bool(selected_normalized) and selected_normalized == correct_normalized
             if is_correct:
                 score += question.marks
                 correct_count += 1
-                print(f"Q{question.id}: CORRECT (+{question.marks})")
-            else:
-                print(f"Q{question.id}: WRONG (selected={selected_normalized}, correct={correct_normalized})")
-        
-        # Calculate percentage
-        if total_marks > 0:
-            percentage = round((score / total_marks) * 100, 1)
-        else:
-            percentage = 0
-            
+            option_orders[str(question.id)] = [opt['key'] for opt in build_question_payload(question, quiz, student, attempt_number)['options']]
+
+        wrong_count = attempted_count - correct_count
+        percentage = round((score / total_marks) * 100, 1) if total_marks > 0 else 0
         is_passed = percentage >= quiz.passing_marks
         
-        print(f"\nFINAL: score={score}, total_marks={total_marks}, percentage={percentage}%")
-        print("=" * 60)
-        
-        # Save attempt
         attempt = QuizAttempt.objects.create(
             quiz=quiz,
             student=student,
-            attempt_number=existing_attempts + 1,
+            attempt_number=attempt_number,
             score=score,
             percentage=percentage,
             is_passed=is_passed,
             is_completed=True,
-            submitted_at=timezone.now()
+            submitted_at=timezone.now(),
+            total_questions=len(questions),
+            attempted_count=attempted_count,
+            correct_count=correct_count,
+            wrong_count=wrong_count,
+            question_order=[q.id for q in questions],
+            option_orders=option_orders,
+            auto_submitted=auto_submitted,
         )
         
-        # Also update quiz.total_marks for future reference
-        if quiz.total_marks != total_marks:
-            quiz.total_marks = total_marks
-            quiz.total_questions = questions.count()
+        if quiz.total_marks != sum(q.marks for q in quiz.questions.all()):
+            quiz.total_marks = sum(q.marks for q in quiz.questions.all())
+            quiz.total_questions = quiz.questions.count()
             quiz.save()
-            print(f"Updated quiz.total_marks to {total_marks}")
+        elif quiz.total_marks != total_marks and not quiz.number_of_questions:
+            quiz.total_marks = total_marks
+            quiz.total_questions = len(questions)
+            quiz.save()
         
-        # Save answers
         for question in questions:
             selected = answers_data.get(str(question.id), '')
             selected_normalized = str(selected).strip().upper()
@@ -3778,7 +4183,9 @@ def student_take_quiz(request, quiz_id):
             'percentage': percentage,
             'is_passed': is_passed,
             'correct_count': correct_count,
-            'total_questions': questions.count()
+            'wrong_count': wrong_count,
+            'attempted_count': attempted_count,
+            'total_questions': len(questions)
         })
         
     except Students.DoesNotExist:
@@ -3838,6 +4245,7 @@ def quiz_result_details(request, attempt_id):
                 'correct_option_text': correct_option_text or 'N/A',
                 'is_correct': answer.is_correct,
                 'marks': q.marks,
+                'marks_obtained': answer.marks_obtained,
             })
         
         wrong_count = len([q for q in questions_details if not q['is_correct']])
@@ -3845,11 +4253,12 @@ def quiz_result_details(request, attempt_id):
         return Response({
             'quiz_title': attempt.quiz.title,
             'score': attempt.score,
-            'total_marks': attempt.quiz.total_marks,
+            'total_marks': sum(q['marks'] for q in questions_details),
             'percentage': attempt.percentage,
             'is_passed': attempt.is_passed,
-            'correct_count': sum(1 for a in answers if a.is_correct),
-            'wrong_count': wrong_count,
+            'attempted_count': attempt.attempted_count,
+            'correct_count': attempt.correct_count or sum(1 for a in answers if a.is_correct),
+            'wrong_count': attempt.wrong_count or wrong_count,
             'total_questions': answers.count(),
             'questions': questions_details,
         })

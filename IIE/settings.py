@@ -7,7 +7,18 @@ SECRET_KEY = 'django-insecure-ep3$472yfj_22mh+dxwp0v++0$y22@j@gkxr*-m1a%_z%om($0
 
 DEBUG = True
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '10.0.2.2',
+    '10.94.53.68',
+    '192.168.1.15',
+    '192.168.1.4',
+    
+]
+
+if DEBUG:
+    ALLOWED_HOSTS += ['*']
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -61,7 +72,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'iie_db',
         'USER': 'root',
-        'PASSWORD': '',
+        'PASSWORD': 'root',
         'HOST': '127.0.0.1',
         'PORT': '3306',
     }
@@ -92,10 +103,48 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://192.168.1.15:8081",
+    "http://localhost:8082",
+    "http://127.0.0.1:8082",
+    "http://192.168.1.15:8082",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://192.168.1.15:5173",
+    
 ]
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://localhost:\d+$",
+    r"^http://127\.0\.0\.1:\d+$",
+    r"^http://10\.0\.2\.2:\d+$",
+    r"^http://10\.94\.53\.68:\d+$",
+    r"^http://10\.\d+\.\d+\.\d+:\d+$",
+    r"^http://192\.168\.\d+\.\d+:\d+$",
+    r"^http://172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+:\d+$",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://10.0.2.2:8081",
+    "http://10.0.2.2:8082",
+    "http://10.0.2.2:5173",
+    "http://10.94.53.68:8081",
+    "http://10.94.53.68:8082",
+    "http://10.94.53.68:5173",
+    "http://192.168.1.15:8081",
+    "http://localhost:8082",
+    "http://127.0.0.1:8082",
+    "http://192.168.1.15:8082",
+    "http://192.168.1.15:5173",
+    "https://test2.wingrootechnologies.com",
+]
+
+# HTTPS deployment behind nginx / reverse proxy
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
